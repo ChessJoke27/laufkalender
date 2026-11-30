@@ -233,7 +233,15 @@ const HASH = ['jane', 'anna'];
 const COLS = ['var(--a)', 'var(--b)'];
 const HEX = ['#d7263d', '#178a7e'];
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const CFG = window.LAUF_CONFIG || {};
+const CFG = Object.assign({}, window.LAUF_CONFIG || {});
+/* Die geheime Challenge-Kennung steht nur im Link (?c=…), nie im Repository. */
+(() => {
+  let c = null;
+  try { c = new URLSearchParams(location.search).get('c'); } catch (_) {}
+  if (c && /^[A-Za-z0-9_-]{20,64}$/.test(c)) { try { localStorage.setItem('lauf-c', c); } catch (_) {} }
+  else { try { c = localStorage.getItem('lauf-c'); } catch (_) { c = null; } }
+  CFG.challengeId = c && /^[A-Za-z0-9_-]{20,64}$/.test(c) ? c : null;
+})();
 
 const ICONS = [
   ['👟','Laufschuh'], ['🛷','Schlitten'], ['🧝‍♀️','Elfe'], ['🧌','Kobold'], ['🎁','Geschenk'], ['🦌','Rentier'],
@@ -753,7 +761,7 @@ setSub(); fillForm(); readHash();
   store = await connectStore();
   const pending = new Set(['setup', 'p0', 'p1']);
   const timer = setTimeout(() => setStatus('Daten noch nicht erreichbar – Anzeige ist evtl. nicht aktuell.'), 10000);
-  const ok = store.kind === 'demo' ? 'Demo-Modus: noch nicht mit der Online-Datenbank verbunden – Einträge bleiben nur auf diesem Gerät.' : 'Live verbunden · Einträge der anderen erscheinen sofort.';
+  const ok = store.kind === 'demo' ? (CFG.firebase && !CFG.challengeId ? 'Dieser Link ist unvollständig – bitte den kompletten Link aus der Nachricht öffnen. Bis dahin bleiben Einträge nur auf diesem Gerät.' : 'Demo-Modus: noch nicht mit der Online-Datenbank verbunden – Einträge bleiben nur auf diesem Gerät.') : 'Live verbunden · Einträge der anderen erscheinen sofort.';
   const loaded = (name, confirmed) => {
     if (confirmed) pending.delete(name);
     if (!pending.size && !loadedOnce) { loadedOnce = true; clearTimeout(timer); animateCharts = false; setStatus(canWrite ? ok : 'Nur Lesezugriff.'); checkMilestones(); }

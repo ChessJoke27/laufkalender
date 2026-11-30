@@ -29,7 +29,6 @@ und eine Adresse im Netz (GitHub Pages), unter der die App läuft.
    }
    ```
 
-   Die `challengeId` in `config.js` nicht ändern.
 
 ## 2. Online stellen (GitHub Pages, kostenlos)
 
@@ -44,8 +43,12 @@ Alternative ohne GitHub: auf https://app.netlify.com/drop den Ordner per Drag & 
 
 ## 3. Links verschicken
 
-- Jane: `https://DEIN-NAME.github.io/laufkalender/#jane`
-- Anna: `https://DEIN-NAME.github.io/laufkalender/#anna`
+Die geheime Kennung der Challenge steht **nur im Link** (`?c=…`), nicht im Repository:
+
+- Jane: `https://DEIN-NAME.github.io/laufkalender/?c=GEHEIME-KENNUNG#jane`
+- Anna: `https://DEIN-NAME.github.io/laufkalender/?c=GEHEIME-KENNUNG#anna`
+
+Als Kennung eine zufällige Zeichenfolge aus 20–64 Buchstaben, Ziffern, `-` oder `_` verwenden.
 
 Beim ersten Öffnen über das Home-Bildschirm-Icon fragt die App einmal „Wer bist du?“ und merkt es sich danach.
 
@@ -58,8 +61,8 @@ Dann erscheint das Icon (Laufschuh mit Weihnachtsmütze) und die App öffnet sic
 
 ## Gut zu wissen
 
-- Wer den Link kennt, kann eintragen. Die geheime `challengeId` sorgt dafür, dass niemand die Daten zufällig findet.
-  Den Link also nicht öffentlich posten.
+- Wer den kompletten Link kennt, kann eintragen. Die Kennung steht nur im Link, nicht im öffentlichen Repository –
+  den Link also nicht öffentlich posten.
 - Firebase bleibt bei dieser Nutzung weit im kostenlosen Rahmen.
 - Solange in `config.js` noch `firebase: null` steht, läuft die App im **Demo-Modus**:
   Einträge bleiben dann nur auf dem jeweiligen Gerät.
