@@ -157,6 +157,16 @@ input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;bord
 .certfig{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:center}
 .certfig img{width:100%;border-radius:8px;aspect-ratio:1240/1754;background:#eef3ef;display:block}
 .certfig figcaption{font-weight:800;margin-top:8px}
+.qchips{display:flex;flex-wrap:wrap;gap:6px}
+.qchip{min-height:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 12px;font:700 13px "Nunito Sans",sans-serif;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.qchip .ic{font-size:17px}
+.qchip[aria-pressed=true]{background:color-mix(in srgb,var(--gold) 26%,var(--panel));border-color:var(--gold)}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin-top:10px}
+.qtile{border:1.5px dashed var(--line);border-radius:14px;padding:8px 6px;display:grid;justify-items:center;gap:2px;text-align:center;font-size:12px;color:var(--mute)}
+.qtile .ic{font-size:26px;filter:grayscale(1);opacity:.4}
+.qtile b{font-size:13px;color:var(--mute)}
+.qtile.done{border-style:solid;border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--panel));color:var(--ink)}
+.qtile.done .ic{filter:none;opacity:1}.qtile.done b{color:var(--ink)}
 .banner{background:color-mix(in srgb,var(--gold) 22%,var(--panel));border:1px solid var(--gold);border-radius:12px;padding:10px 14px;font-size:14px;margin-top:12px;color:var(--ink)}
 
 </style>
@@ -189,6 +199,12 @@ input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;bord
       <h2>Urkunden</h2>
       <p class="muted" style="margin:0" id="certIntro"></p>
       <div class="certs" id="certs"></div>
+    </section>
+
+    <section style="margin-top:36px">
+      <h2>Sonder-Challenges</h2>
+      <p class="muted" style="margin:0">Kleine Abenteuer nebenbei. Hake sie im Türchen des Laufs ab, bei dem du sie geschafft hast.</p>
+      <div id="quests"></div>
     </section>
 
     <section style="margin-top:36px">
@@ -300,17 +316,41 @@ const sumTo = (p, k) => { let s = 0; for (let n = 1; n <= k; n++) s += val(p, n)
 const daysRun = p => { let c = 0; for (let n = 1; n <= DAYS; n++) if (ran(p, n)) c++; return c; };
 const restDays = p => { let c = 0; for (let n = 1; n <= DAYS; n++) if (rest(p, n)) c++; return c; };
 const bestRun = p => { let b = 0; for (let n = 1; n <= DAYS; n++) b = Math.max(b, val(p, n)); return b; };
-function streak(p) {           // Rasttage unterbrechen die Serie nicht
+function streak(p) {           // Serie = Tage am Stück gelaufen; Rasttag oder Lücke beendet sie
   let n = Math.min(todayNo(), DAYS), s = 0;
-  if (n >= 1 && !ran(p, n) && !rest(p, n)) n--;
-  for (; n >= 1 && (ran(p, n) || rest(p, n)); n--) if (ran(p, n)) s++;
+  if (n >= 1 && !ran(p, n) && !rest(p, n)) n--;   // heute noch nichts eingetragen: ab gestern zählen
+  for (; n >= 1 && ran(p, n); n--) s++;
   return s;
 }
 function maxStreak(p) {
   let best = 0, cur = 0;
-  for (let n = 1; n <= DAYS; n++) { if (ran(p, n)) best = Math.max(best, ++cur); else if (!rest(p, n)) cur = 0; }
+  for (let n = 1; n <= DAYS; n++) { if (ran(p, n)) best = Math.max(best, ++cur); else cur = 0; }
   return best;
 }
+
+/* ---------- Sonder-Challenges ---------- */
+const QUESTS = [
+  ['dark', '🌙', 'Im Dunkeln', 'Im Dunkeln gelaufen'],
+  ['bridge', '🌉', 'Brücke', 'Beim Laufen eine Brücke überquert'],
+  ['rain', '🌧️', 'Regen', 'Bei Regen gelaufen'],
+  ['frost', '❄️', 'Frost', 'Bei Minusgraden oder Schnee gelaufen'],
+  ['sunrise', '🌅', 'Früh', 'Vor dem Frühstück gelaufen'],
+  ['market', '🎄', 'Weihnachtsmarkt', 'An einem Weihnachtsmarkt vorbeigelaufen'],
+  ['outfit', '🎅', 'Mütze', 'Mit Weihnachtsmütze oder -outfit gelaufen'],
+  ['together', '👯‍♀️', 'Zusammen', 'Zusammen mit der anderen gelaufen'],
+  ['forest', '🌲', 'Wald/Park', 'Durch Wald oder Park gelaufen'],
+  ['hill', '⛰️', 'Bergauf', 'Einen richtigen Hügel hochgelaufen'],
+  ['animal', '🦌', 'Tier', 'Unterwegs ein Tier gesehen'],
+  ['music', '🎶', 'Musik', 'Mit Weihnachtsmusik im Ohr gelaufen']
+];
+const QIDS = new Set(QUESTS.map(q => q[0]));
+const qOf = (p, n) => ran(p, n) && Array.isArray(ent(p, n).q) ? ent(p, n).q.filter(x => QIDS.has(x)) : [];
+function questDays(p) {            // id -> erster Tag
+  const m = {};
+  for (let n = 1; n <= DAYS; n++) for (const q of qOf(p, n)) if (!(q in m)) m[q] = n;
+  return m;
+}
+const questCount = p => Object.keys(questDays(p)).length;
 const order = () => me < 0 ? [0, 1] : [me, other()];
 const label = p => p === me ? 'Du' : nm(p);
 
@@ -322,8 +362,10 @@ const MS = [
   { id: 'q2', t: 'Halbzeit', col: '#f2c14e', frac: .5, d: () => `${fmt(setup.total * .5)} ${unitL()} geschafft.`, r: 'Halbzeit! Zeit für eine große Tasse Kakao.', ok: p => sumP(p) >= setup.total * .5 },
   { id: 'q3', t: 'Drei Viertel', col: '#a05cf2', frac: .75, d: () => `${fmt(setup.total * .75)} ${unitL()} geschafft.`, r: 'Drei Viertel – die Zielgerade ist in Sicht!', ok: p => sumP(p) >= setup.total * .75 },
   { id: 'goal', t: 'Ziel!', col: '#d7263d', d: () => `Alle ${fmt(setup.total)} ${unitL()} geschafft.`, r: 'Ziel erreicht! Du bist offiziell Weihnachtsläuferin.', ok: p => sumP(p) >= setup.total },
-  { id: 's3', t: '3er-Serie', col: '#ff8a3d', d: () => '3 Läufe in Folge (Rasttage zählen nicht als Abbruch).', r: 'Drei Läufe am Stück – du bist im Flow!', ok: p => maxStreak(p) >= 3 },
-  { id: 's7', t: 'Wochenserie', col: '#e84393', d: () => '7 Läufe in Folge.', r: 'Sieben Läufe in Folge – eine ganze Schlittenwoche!', ok: p => maxStreak(p) >= 7 },
+  { id: 's3', t: '3er-Serie', col: '#ff8a3d', d: () => '3 Tage am Stück gelaufen (ein Rasttag beendet die Serie).', r: 'Drei Tage am Stück – du bist im Flow!', ok: p => maxStreak(p) >= 3 },
+  { id: 's7', t: 'Wochenserie', col: '#e84393', d: () => '7 Tage am Stück gelaufen.', r: 'Sieben Tage am Stück – eine ganze Schlittenwoche!', ok: p => maxStreak(p) >= 7 },
+  { id: 'adv', t: 'Abenteurerin', col: '#3d5af1', d: () => '6 Sonder-Challenges geschafft.', r: 'Sechs Sonder-Challenges – du bist eine echte Abenteurerin!', ok: p => questCount(p) >= 6 },
+  { id: 'allq', t: 'Alle Abenteuer', col: '#b5179e', d: () => `Alle ${QUESTS.length} Sonder-Challenges geschafft.`, r: 'Alle Sonder-Challenges! Legendär.', ok: p => questCount(p) >= QUESTS.length },
   { id: 'long', t: 'Langer Lauf', col: '#00a676', d: () => `Ein einzelner Lauf ab ${longT()} ${unitL()}.`, r: 'Was für ein langer Lauf! Beine hoch heute Abend.', ok: p => bestRun(p) >= longT() },
   { id: 'xmas', t: 'Heiligabend', col: '#c9a227', d: () => 'Am 24. Dezember gelaufen.', r: 'An Heiligabend gelaufen – frohe Weihnachten!', ok: p => ran(p, 24) }
 ];
@@ -461,6 +503,13 @@ function renderGrid() {
 }
 
 /* ---------- Kugeln ---------- */
+function renderQuests() {
+  $('quests').innerHTML = order().map(p => {
+    const d = questDays(p);
+    return `<div class="card" style="margin-top:12px"><h3 style="color:${COLS[p]};font-size:18px">${ic(p)} ${p === me ? 'Deine Challenges' : nm(p)} · ${Object.keys(d).length} / ${QUESTS.length}</h3>
+      <div class="qgrid">${QUESTS.map(q => `<div class="qtile ${q[0] in d ? 'done' : ''}" title="${esc(q[3])}"><span class="ic">${q[1]}</span><b>${esc(q[2])}</b><span>${q[0] in d ? 'am ' + d[q[0]] + '.12.' : 'offen'}</span></div>`).join('')}</div></div>`;
+  }).join('');
+}
 function renderBadges() {
   $('badges').innerHTML = order().map(p => {
     const e = earned(p);
@@ -477,7 +526,8 @@ function renderStats() {
     return `<div class="card"><h3 style="color:${COLS[p]}">${ic(p)} ${p === me ? 'Du (' + nm(p) + ')' : nm(p)}</h3><dl>
       <dt>Lauftage</dt><dd>${d} / ${t || DAYS}</dd>
       <dt>Rasttage</dt><dd>${restDays(p)}</dd>
-      <dt>Aktuelle Serie</dt><dd>${streak(p)} ${streak(p) === 1 ? 'Lauf' : 'Läufe'}</dd>
+      <dt>Aktuelle Serie</dt><dd>${streak(p)} ${streak(p) === 1 ? 'Tag' : 'Tage'}</dd>
+      <dt>Sonder-Challenges</dt><dd>${questCount(p)} / ${QUESTS.length}</dd>
       <dt>Gesamt</dt><dd>${fmt(sumP(p))} ${unitL()}</dd>
       <dt>⌀ pro Lauf</dt><dd>${d ? fmt(sumP(p) / d) : 0} ${unitL()}</dd>
       <dt>Längster Lauf</dt><dd>${fmt(bestRun(p))} ${unitL()}</dd></dl></div>`;
@@ -549,7 +599,7 @@ function renderAll() {
   if (!$('views')) return;
   renderViews(); renderTrack();
   if (!(document.activeElement && document.activeElement.id === 'quickIn')) renderToday();
-  renderGrid(); renderBadges(); renderStats(); drawCharts();
+  renderGrid(); renderQuests(); renderBadges(); renderStats(); drawCharts();
   clearTimeout(certT); certT = setTimeout(renderCerts, 400);
 }
 
@@ -657,19 +707,24 @@ function writeDoc(name, data) {
   return q.busy;
 }
 const myDoc = () => ({ days: runs[me], icon: icons[me] });
-function setEntry(n, v, isRest, fromEl) {
+function setEntry(n, v, isRest, fromEl, quests) {
   if (me < 0 || n < 1 || n > DAYS) return;
   v = Math.max(0, Math.round(v * 100) / 100);
   const wasRest = rest(me, n);
   const nowRest = v > 0 ? false : !!isRest;
-  if (v === val(me, n) && nowRest === wasRest) return;
+  const oldQ = qOf(me, n), newQ = v > 0 ? (quests ? quests.filter(x => QIDS.has(x)) : oldQ) : [];
+  const qChanged = oldQ.slice().sort().join() !== newQ.slice().sort().join();
+  if (v === val(me, n) && nowRest === wasRest && !qChanged) return;
+  const beforeQ = questDays(me);
   const next = { ...runs[me] };
-  if (v > 0) next[n] = { v }; else if (nowRest) next[n] = { rest: true }; else delete next[n];
+  if (v > 0) next[n] = newQ.length ? { v, q: newQ } : { v }; else if (nowRest) next[n] = { rest: true }; else delete next[n];
   runs[me] = next;
   writeDoc('p' + me, myDoc());
   const before = seen ? seen[me].size : 0;
   checkMilestones();
   const gotNew = seen && seen[me].size > before;
+  const freshQ = QUESTS.filter(q => !(q[0] in beforeQ) && q[0] in questDays(me));
+  if (!gotNew && freshQ.length) { burst(fromEl, true); toast(`Sonder-Challenge geschafft: ${freshQ.map(q => q[1] + ' ' + q[2]).join(', ')}!`); return; }
   if (!gotNew) {
     if (v > 0) { burst(fromEl); toast(RUN_TOASTS[(n + Math.round(v)) % RUN_TOASTS.length]); }
     else if (nowRest && !wasRest) toast('Rasttag eingetragen – ' + restLine(n));
@@ -678,7 +733,7 @@ function setEntry(n, v, isRest, fromEl) {
 const num = s => parseFloat(String(s).replace(',', '.')) || 0;
 
 /* ---------- Dialoge ---------- */
-let openDay = 0, lastFocus = null, sheetRest = false;   // openDay: >0 Tag, -1 Auswahl, -2 Feier, -3 Icon, -4 Kugel
+let openDay = 0, lastFocus = null, sheetRest = false, sheetQ = [], sheetKeep = null;   // openDay: >0 Tag, -1 Auswahl, -2 Feier, -3 Icon, -4 Kugel
 function openModal(mode) { if (openDay === 0) lastFocus = document.activeElement; openDay = mode; $('modal').classList.add('open'); }
 function showPicker() {
   openModal(-1);
@@ -711,26 +766,27 @@ function renderSheet() {
       <button type="button" class="btn ghost" data-close aria-label="Schließen">✕</button></div>
     ${sheetRest ? `<div class="restcard">${MUG(true)}<div><b style="font-size:20px">Rasttag</b><p style="margin:2px 0 0">${restLine(n)}</p></div></div>`
       : `<label style="color:${COLS[me]}">${ic(me)} Deine Strecke (${unitL()})<input type="number" min="0" step="0.1" inputmode="decimal" id="dayIn" value="${val(me, n) || ''}" placeholder="0"></label>`}
+    ${sheetRest ? '' : `<div><p class="muted" style="margin:0 0 6px;font-size:14px;font-weight:700">Sonder-Challenges bei diesem Lauf</p><div class="qchips">${QUESTS.map(q => `<button type="button" class="qchip" data-q="${q[0]}" aria-pressed="${sheetQ.includes(q[0])}" title="${esc(q[3])}"><span class="ic">${q[1]}</span>${esc(q[2])}</button>`).join('')}</div></div>`}
     <div><button type="button" class="btn rest ${sheetRest ? 'on' : ''}" id="restToggle" aria-pressed="${sheetRest}">${MUG()} ${sheetRest ? 'Rasttag – zurück zum Laufen' : 'Als Rasttag markieren'}</button></div>
     <div class="other"><span>${ic(o)} ${nm(o)}</span><span style="color:${COLS[o]}">${oTxt}</span></div>
     <div class="row" style="margin:0"><button type="button" class="btn" data-close id="doneBtn">Fertig</button><span class="note">Leer lassen = noch nichts eingetragen.</span></div>`;
 }
 function openSheet(n) {
   if (me < 0) return showPicker();
-  openModal(n); sheetRest = rest(me, n); renderSheet();
+  openModal(n); sheetRest = rest(me, n); sheetQ = qOf(me, n); sheetKeep = null; renderSheet();
   const i = $('dayIn'); if (i) i.focus();
 }
 function closeSheet(fromEl) {
   const day = openDay;
   openDay = 0; $('modal').classList.remove('open');
-  if (day > 0) { const i = $('dayIn'); setEntry(day, sheetRest ? 0 : (i ? num(i.value) : val(me, day)), sheetRest, fromEl); }
+  if (day > 0) { const i = $('dayIn'); let v = sheetRest ? 0 : (i ? num(i.value) : val(me, day)); if (!sheetRest && !v && sheetQ.length) { v = 0; toast('Challenges zählen nur mit eingetragener Strecke.'); } setEntry(day, v, sheetRest, fromEl, sheetQ); }
   renderAll();
   if (openDay === 0 && lastFocus && document.contains(lastFocus)) lastFocus.focus();
 }
 
 document.addEventListener('click', ev => {
   if (ev.target === $('modal')) { if (openDay !== -1) closeSheet(); return; }
-  const t = ev.target.closest('[data-open],[data-close],[data-rest],[data-icon],[data-ms],[data-certsave],#quickBtn,#restToggle,#iconBtn');
+  const t = ev.target.closest('[data-open],[data-close],[data-rest],[data-icon],[data-ms],[data-certsave],[data-q],#quickBtn,#restToggle,#iconBtn');
   if (!t) return;
   if (t.dataset.certsave !== undefined) return saveCert(+t.dataset.certsave);
   if (t.id === 'iconBtn') return showIcons();
@@ -740,7 +796,8 @@ document.addEventListener('click', ev => {
     return closeSheet();
   }
   if (t.dataset.ms) return showBadge(t.dataset.ms, +t.dataset.p);
-  if (t.id === 'restToggle') { sheetRest = !sheetRest; renderSheet(); $('restToggle').focus(); return; }
+  if (t.id === 'restToggle') { if ($('dayIn')) sheetKeep = $('dayIn').value; sheetRest = !sheetRest; renderSheet(); if ($('dayIn') && sheetKeep !== null) $('dayIn').value = sheetKeep; $('restToggle').focus(); return; }
+  if (t.dataset.q) { const q = t.dataset.q; sheetQ = sheetQ.includes(q) ? sheetQ.filter(x => x !== q) : [...sheetQ, q]; t.setAttribute('aria-pressed', sheetQ.includes(q)); return; }
   if (t.id === 'quickBtn') { setEntry(todayNo(), num($('quickIn').value), false, t); t.blur(); renderAll(); return; }
   if (t.dataset.rest) { const n = +t.dataset.rest; setEntry(n, 0, !rest(me, n), t); renderAll(); return; }
   if (t.dataset.close !== undefined) return closeSheet(t.id === 'doneBtn' ? t : null);
@@ -784,9 +841,10 @@ function awards(p) {
   else if (s >= g * .5) out.push(['Rentier-Ausdauer', 'Mehr als die Hälfte des Ziels geschafft.']);
   else out.push(['Plätzchen-Läuferin', 'Jeder Kilometer zählt – und Plätzchen auch.']);
   if (s > sumP(o)) out.push(['Kilometerkönigin', `Die meisten ${unitL() === 'km' ? 'Kilometer' : 'Minuten'} im Duell.`]);
-  if (maxStreak(p) >= 3 && maxStreak(p) >= maxStreak(o)) out.push(['Serien-Elfe', `${maxStreak(p)} Läufe in Folge.`]);
+  if (maxStreak(p) >= 3 && maxStreak(p) >= maxStreak(o)) out.push(['Serien-Elfe', `${maxStreak(p)} Tage am Stück gelaufen.`]);
   if (bestRun(p) > 0 && bestRun(p) >= bestRun(o)) out.push(['Langstrecken-Rentier', `Längster Lauf: ${fmt(bestRun(p))} ${unitL()}.`]);
   if (daysRun(p) > daysRun(o)) out.push(['Fleißigstes Wichtelchen', `${daysRun(p)} Lauftage.`]);
+  if (questCount(p) >= 3 && questCount(p) >= questCount(o)) out.push(['Abenteuer-Wichtel', `${questCount(p)} Sonder-Challenges.`]);
   if (restDays(p) > 0 && restDays(p) >= restDays(o)) out.push(['Kakao-Expertin', `${restDays(p)} gemütliche Rasttage.`]);
   return out.slice(0, 3);
 }
@@ -812,7 +870,7 @@ function bauble(ctx, x, y, r, col, label) {
   g.addColorStop(0, '#ffffff'); g.addColorStop(.25, col); g.addColorStop(1, col);
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - r * .85, y - 2); ctx.quadraticCurveTo(x, y + r * .35, x + r * .85, y - 2); ctx.stroke();
-  ctx.fillStyle = '#21352b'; ctx.font = '700 16px "Nunito Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, x, y + r + 26);
+  ctx.fillStyle = '#21352b'; ctx.font = '700 15px "Nunito Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, x, y + r + 24);
 }
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 
@@ -854,7 +912,7 @@ async function drawCert(p) {
   ctx.fillStyle = '#21352b'; ctx.font = '800 24px "Nunito Sans", sans-serif';
   ctx.fillText(s >= g ? `Ziel von ${fmt(g)} ${unitL()} erreicht!` : `${pct} % vom Ziel (${fmt(g)} ${unitL()})`, W / 2, by + 66);
   // Kacheln
-  const tiles = [['Lauftage', String(daysRun(p))], ['Rasttage', String(restDays(p))], ['Längster Lauf', `${fmt(bestRun(p))} ${unitL()}`], ['Beste Serie', `${maxStreak(p)} ${maxStreak(p) === 1 ? 'Lauf' : 'Läufe'}`]];
+  const tiles = [['Lauftage', String(daysRun(p))], ['Rasttage', String(restDays(p))], ['Längster Lauf', `${fmt(bestRun(p))} ${unitL()}`], ['Beste Serie', `${maxStreak(p)} ${maxStreak(p) === 1 ? 'Tag' : 'Tage'}`]];
   const tw = 230, gap = 22, tx0 = (W - (tw * 4 + gap * 3)) / 2;
   tiles.forEach(([l, v], i) => {
     const x = tx0 + i * (tw + gap), y = 1080;
@@ -863,19 +921,23 @@ async function drawCert(p) {
     ctx.fillStyle = '#5b6f66'; ctx.font = '600 22px "Nunito Sans", sans-serif'; ctx.fillText(l, x + tw / 2, y + 96);
   });
   // Ehrentitel
-  ctx.fillStyle = '#0f3b2e'; ctx.font = '600 30px Fredoka, sans-serif'; ctx.fillText('Ehrentitel', W / 2, 1262);
+  ctx.fillStyle = '#0f3b2e'; ctx.font = '600 30px Fredoka, sans-serif'; ctx.fillText('Ehrentitel', W / 2, 1250);
   ctx.font = '400 25px "Nunito Sans", sans-serif'; ctx.fillStyle = '#21352b';
-  aw.forEach(([t, d], i) => ctx.fillText(`★ ${t} – ${d}`, W / 2, 1302 + i * 36));
+  aw.forEach(([t, d], i) => ctx.fillText(`★ ${t} – ${d}`, W / 2, 1288 + i * 34));
+  const qd = questDays(p), qs = QUESTS.filter(q => q[0] in qd);
+  ctx.fillStyle = '#0f3b2e'; ctx.font = '600 26px Fredoka, sans-serif';
+  ctx.fillText(`Sonder-Challenges: ${qs.length} von ${QUESTS.length}`, W / 2, 1414);
+  if (qs.length) { ctx.font = `30px ${EMOJI_FONT}`; ctx.fillText(qs.map(q => q[1]).join(' '), W / 2, 1454); }
   // Kugeln
   const got = MS.filter(m => m.ok(p));
-  ctx.fillStyle = '#0f3b2e'; ctx.font = '600 30px Fredoka, sans-serif'; ctx.fillText(`Christbaumkugeln: ${got.length} von ${MS.length}`, W / 2, 1440);
-  ctx.strokeStyle = '#2f6b4f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(110, 1462); ctx.quadraticCurveTo(W / 2, 1500, W - 110, 1462); ctx.stroke();
-  const n = Math.max(1, got.length), step = Math.min(124, (W - 200) / n), x0 = W / 2 - step * (n - 1) / 2;
-  if (got.length) got.forEach((m, i) => bauble(ctx, x0 + i * step, 1525, 30, m.col, m.t));
-  else { ctx.fillStyle = '#5b6f66'; ctx.font = '400 24px "Nunito Sans", sans-serif'; ctx.fillText('Nächstes Jahr hängen hier deine Kugeln!', W / 2, 1530); }
+  ctx.fillStyle = '#0f3b2e'; ctx.font = '600 30px Fredoka, sans-serif'; ctx.fillText(`Christbaumkugeln: ${got.length} von ${MS.length}`, W / 2, 1500);
+  ctx.strokeStyle = '#2f6b4f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(100, 1518); ctx.quadraticCurveTo(W / 2, 1552, W - 100, 1518); ctx.stroke();
+  const n = Math.max(1, got.length), step = Math.min(124, (W - 180) / n), x0 = W / 2 - step * (n - 1) / 2;
+  if (got.length) got.forEach((m, i) => bauble(ctx, x0 + i * step, 1574, 26, m.col, m.t));
+  else { ctx.fillStyle = '#5b6f66'; ctx.font = '400 24px "Nunito Sans", sans-serif'; ctx.fillText('Nächstes Jahr hängen hier deine Kugeln!', W / 2, 1580); }
   // Fuß
   ctx.fillStyle = '#5b6f66'; ctx.font = '400 24px "Nunito Sans", sans-serif';
-  ctx.fillText(`Gemeinsam mit ${plain(o)} ${icons[o]} zusammen ${fmt(s + sumP(o))} ${unitL()} – Heiligabend 2026`, W / 2, 1630);
+  ctx.fillText(`Gemeinsam mit ${plain(o)} ${icons[o]} zusammen ${fmt(s + sumP(o))} ${unitL()} – Heiligabend 2026`, W / 2, 1668);
   // Siegel
   ctx.save(); ctx.translate(W - 210, 560); ctx.rotate(.18); ctx.fillStyle = '#c9a227';
   ctx.beginPath(); for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, r = i % 2 ? 62 : 74; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill();
@@ -941,6 +1003,7 @@ if (!certOpen() && CERT_AT - Date.now() < 864e5) setTimeout(() => { renderCerts(
 window.__laufExport = () => JSON.parse(JSON.stringify({
   setup, icons, runs, exportedAt: new Date().toISOString(),
   milestones: [0, 1].map(p => MS.filter(m => m.ok(p)).map(m => m.t)),
+  quests: [0, 1].map(p => { const d = questDays(p); return QUESTS.filter(q => q[0] in d).map(q => ({ t: q[3], day: d[q[0]] })); }),
   awards: [0, 1].map(p => awards(p)),
   stats: [0, 1].map(p => ({ total: sumP(p), daysRun: daysRun(p), restDays: restDays(p), bestRun: bestRun(p), maxStreak: maxStreak(p) }))
 }));

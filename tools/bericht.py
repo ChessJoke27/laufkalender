@@ -82,9 +82,10 @@ def main():
             ["Lauftage", *[str(stats[p].get("daysRun", "")) for p in (0, 1)]],
             ["Rasttage", *[str(stats[p].get("restDays", "")) for p in (0, 1)]],
             [f"Längster Lauf ({unitl})", *[fmt(stats[p].get("bestRun", 0)) for p in (0, 1)]],
-            ["Beste Serie (Läufe)", *[str(stats[p].get("maxStreak", "")) for p in (0, 1)]],
+            ["Beste Serie (Tage am Stück)", *[str(stats[p].get("maxStreak", "")) for p in (0, 1)]],
             [f"Ø pro Lauf ({unitl})", *[fmt(tot[p] / stats[p]["daysRun"]) if stats[p].get("daysRun") else "0" for p in (0, 1)]],
-            ["Christbaumkugeln", *[f"{len(d['milestones'][p])} von 9" for p in (0, 1)]]]
+            ["Christbaumkugeln", *[f"{len(d['milestones'][p])}" for p in (0, 1)]],
+            ["Sonder-Challenges", *[f"{len((d.get('quests') or [[], []])[p])} von 12" for p in (0, 1)]]]
     t = Table(rows, colWidths=[62*mm, 54*mm, 54*mm])
     t.setStyle(TableStyle([("FONT", (0, 0), (-1, 0), "Helvetica-Bold", 11),
                            ("TEXTCOLOR", (1, 0), (1, 0), colors.HexColor(COL[0])), ("TEXTCOLOR", (2, 0), (2, 0), colors.HexColor(COL[1])),
@@ -98,7 +99,8 @@ def main():
     for p in (0, 1):
         aw = "; ".join(f"<b>{a[0]}</b> ({a[1]})" for a in d["awards"][p])
         ms = ", ".join(d["milestones"][p]) or "–"
-        el.append(Paragraph(f"<font color='{COL[p]}'><b>{names[p]}</b></font>: {aw}<br/>Kugeln: {ms}", B))
+        qs = ", ".join(f"{q['t']} ({q['day']}.12.)" for q in (d.get("quests") or [[], []])[p]) or "–"
+        el.append(Paragraph(f"<font color='{COL[p]}'><b>{names[p]}</b></font>: {aw}<br/>Kugeln: {ms}<br/>Sonder-Challenges: {qs}", B))
         el.append(Spacer(1, 4))
     el += [KeepTogether([Paragraph("Verlauf", H2), Image(chart(names, val, rest, total, unitl), width=172*mm, height=153*mm)]), PageBreak()]
     el.append(Paragraph("Alle Tage im Überblick", H2))
