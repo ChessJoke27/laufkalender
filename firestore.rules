@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Nur die drei Dokumente der Challenge, nur mit langer geheimer Kennung,
+    // kein Auflisten, kein Löschen.
+    match /challenges/{cid}/data/{docId} {
+      allow get: if cid.size() >= 20 && docId in ['setup', 'p0', 'p1'];
+      allow create, update: if cid.size() >= 20
+        && docId in ['setup', 'p0', 'p1']
+        && request.resource.data.keys().hasOnly(['names', 'unit', 'total', 'days', 'icon']);
+      allow list, delete: if false;
+    }
+  }
+}
