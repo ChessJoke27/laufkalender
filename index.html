@@ -167,6 +167,17 @@ input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;bord
 .qtile b{font-size:13px;color:var(--mute)}
 .qtile.done{border-style:solid;border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--panel));color:var(--ink)}
 .qtile.done .ic{filter:none;opacity:1}.qtile.done b{color:var(--ink)}
+.timerow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.timerow .tl{font-weight:700;font-size:14px;width:100%}
+.tf{display:flex!important;align-items:center;gap:6px;grid-template-columns:none}
+.tf input{width:84px}
+.tf span{font-weight:700;color:var(--mute)}
+.paceout{font-weight:800;color:var(--ink);font-size:14px}
+.pacerow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:4px 12px;align-items:center;margin-top:8px}
+.pacerow .pn{font-weight:800}.pacerow .pv{white-space:nowrap;font-family:Fredoka,sans-serif;font-size:20px}
+.pacerow .pk{grid-column:3;font-size:13px;color:var(--mute);text-align:right;margin-top:-4px}
+.pbar{height:14px;border-radius:7px;background:var(--line);overflow:hidden}.pbar div{height:100%;border-radius:7px}
+@media(max-width:600px){.pacerow{grid-template-columns:minmax(0,1fr) auto}.pacerow .pbar{grid-column:1/-1;grid-row:2}.pacerow .pk{grid-column:2;grid-row:1;display:none}}
 .banner{background:color-mix(in srgb,var(--gold) 22%,var(--panel));border:1px solid var(--gold);border-radius:12px;padding:10px 14px;font-size:14px;margin-top:12px;color:var(--ink)}
 
 </style>
@@ -217,6 +228,12 @@ input,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;bord
       <h2>Verlauf</h2>
       <p class="muted" style="margin:0">Gesamtstrecke Tag für Tag. Die gestrichelte goldene Linie zeigt, wo man stehen müsste, um das Ziel gleichmäßig zu erreichen.</p>
       <div class="card" style="margin-top:12px"><div class="fig" id="figCum"><svg role="img" aria-label="Kumulierte Strecke beider Läuferinnen"></svg></div></div>
+      <div id="paceSec">
+        <h3 style="margin-top:22px;font-size:20px">Tempo</h3>
+        <div class="card" style="margin-top:10px"><div id="paceCmp"></div>
+          <div class="fig" id="figPace" style="min-height:240px;margin-top:10px"><svg role="img" aria-label="Pace pro Lauf"></svg></div>
+          <p class="note" style="margin:6px 0 0">Pace in Minuten pro Kilometer – je höher der Punkt, desto schneller. Zählt nur für Läufe, bei denen eine Zeit eingetragen ist.</p></div>
+      </div>
       <h3 style="margin-top:22px;font-size:20px">Strecke pro Tag</h3>
       <div class="card" style="margin-top:10px"><div class="fig" id="figDay" style="min-height:240px"><svg role="img" aria-label="Strecke pro Tag"></svg></div></div>
     </section>
@@ -305,6 +322,18 @@ const cleanSetup = s => {
 };
 const ent = (p, n) => { const e = runs[p][n]; return e && typeof e === 'object' ? e : {}; };
 const val = (p, n) => { const v = Number(ent(p, n).v); return v > 0 ? v : 0; };
+/* ---------- Zeit & Pace ---------- */
+const paceOn = () => setup.unit === 'km';
+const secOf = (p, n) => { const x = Number(ent(p, n).s); return val(p, n) > 0 && x > 0 && x < 86400 ? x : 0; };
+const fmtDur = sec => { sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+const fmtPace = spk => spk > 0 ? `${fmtDur(spk)} /km` : '–';
+const kmh = spk => spk > 0 ? fmt(3600 / spk) + ' km/h' : '–';
+const paceOf = (p, n) => secOf(p, n) ? secOf(p, n) / val(p, n) : 0;
+function timeStats(p) {
+  let t = 0, d = 0, best = 0, runsT = 0;
+  for (let n = 1; n <= 24; n++) { const x = secOf(p, n); if (!x) continue; t += x; d += val(p, n); runsT++; const pc = x / val(p, n); if (val(p, n) >= 1 && (!best || pc < best)) best = pc; }
+  return { time: t, dist: d, avg: d ? t / d : 0, best, runs: runsT };
+}
 const ran = (p, n) => val(p, n) > 0;
 const rest = (p, n) => !ran(p, n) && ent(p, n).rest === true;
 const unitL = () => setup.unit === 'min' ? 'Min.' : 'km';
@@ -459,7 +488,7 @@ function renderToday() {
     left = `<div class="card"><h3>Frohe Weihnachten!</h3><p class="muted">Die Challenge ist vorbei – unten siehst du eure Bilanz. Nachtragen geht weiter über die Türchen.</p>${iconLine}</div>`;
   } else {
     const wd = WD[new Date(YEAR, 11, t).getDay()], o = other();
-    const oInfo = ran(o, t) ? `${nm(o)} ist heute schon ${fmt(val(o, t))} ${unitL()} gelaufen.` : rest(o, t) ? `${nm(o)} macht heute Rasttag.` : `${nm(o)} hat heute noch nichts eingetragen.`;
+    const oInfo = ran(o, t) ? `${nm(o)} ist heute schon ${fmt(val(o, t))} ${unitL()} gelaufen${paceOf(o, t) ? ' (Pace ' + fmtPace(paceOf(o, t)) + ')' : ''}.` : rest(o, t) ? `${nm(o)} macht heute Rasttag.` : `${nm(o)} hat heute noch nichts eingetragen.`;
     if (rest(me, t)) {
       left = `<div class="card"><h3>Heute · Türchen ${t}</h3><p class="muted" style="margin:0">${wd}, ${t}. Dezember</p>
         <div class="restcard">${MUG(true)}<div><div class="big" style="font-size:26px">Rasttag</div><p style="margin:2px 0 0">${restLine(t)}</p></div></div>
@@ -469,6 +498,7 @@ function renderToday() {
       left = `<div class="card"><h3>Heute · Türchen ${t}</h3><p class="muted" style="margin:0">${wd}, ${t}. Dezember</p>
         <div class="quick"><label style="color:${COLS[me]}">Deine Strecke heute (${unitL()})<input type="number" min="0" step="0.1" inputmode="decimal" id="quickIn" value="${val(me, t) || ''}" placeholder="0"></label>
         <button type="button" class="btn" id="quickBtn">${ran(me, t) ? 'Ändern' : 'Eintragen'}</button></div>
+        ${timeInputs('quick', secOf(me, t))}
         ${ran(me, t) ? '' : `<div class="row"><button type="button" class="btn rest" data-rest="${t}">${MUG()} Heute Rasttag</button></div>`}
         <p class="muted" style="margin:10px 0 0">${oInfo}</p>${iconLine}</div>`;
     }
@@ -530,7 +560,7 @@ function renderStats() {
       <dt>Sonder-Challenges</dt><dd>${questCount(p)} / ${QUESTS.length}</dd>
       <dt>Gesamt</dt><dd>${fmt(sumP(p))} ${unitL()}</dd>
       <dt>⌀ pro Lauf</dt><dd>${d ? fmt(sumP(p) / d) : 0} ${unitL()}</dd>
-      <dt>Längster Lauf</dt><dd>${fmt(bestRun(p))} ${unitL()}</dd></dl></div>`;
+      <dt>Längster Lauf</dt><dd>${fmt(bestRun(p))} ${unitL()}</dd>${paceOn() ? `<dt>Ø Pace</dt><dd>${fmtPace(timeStats(p).avg)}</dd><dt>Schnellste Pace</dt><dd>${fmtPace(timeStats(p).best)}</dd><dt>Gesamtzeit</dt><dd>${timeStats(p).time ? fmtDur(timeStats(p).time) : '–'}</dd>` : ''}</dl></div>`;
   }).join('');
 }
 
@@ -590,15 +620,53 @@ function drawDay() {
   g += `<line x1="${m.l}" x2="${W - m.r}" y1="${base}" y2="${base}" style="stroke:var(--mute)"/>`;
   s.innerHTML = g;
 }
-function drawCharts() { if (!$('figCum') || !$('figDay')) return; drawCum(); drawDay(); }
+function renderPaceCmp() {
+  const box = $('paceCmp'); if (!box) return;
+  $('paceSec').hidden = !paceOn();
+  const st = [0, 1].map(timeStats);
+  const rows = order().map(p => {
+    const a = st[p].avg;
+    return `<div class="pacerow"><span class="pn">${ic(p)} ${label(p)}</span>
+      <div class="pbar"><div style="width:${a ? (Math.min(st[0].avg || a, st[1].avg || a) / a * 100) : 0}%;background:${COLS[p]}"></div></div>
+      <b class="pv">${a ? fmtPace(a) : 'noch keine Zeit'}</b><span class="pk">${a ? kmh(a) : ''}</span></div>`;
+  }).join('');
+  let msg = '';
+  if (st[0].avg && st[1].avg) {
+    const f = st[0].avg < st[1].avg ? 0 : 1, d = Math.abs(st[0].avg - st[1].avg);
+    msg = d < 1 ? 'Ihr lauft im Schnitt exakt gleich schnell!' : `${f === me ? 'Du bist' : esc(plain(f)) + ' ist'} im Schnitt ${fmtDur(d)} min/km schneller.`;
+  } else msg = 'Tragt bei euren Läufen die Zeit ein, dann vergleiche ich hier euer Tempo.';
+  box.innerHTML = rows + `<p class="push" style="color:var(--ink);font-size:16px;margin:8px 0 0">${msg}</p>`;
+}
+function drawPace() {
+  const s = svgOf('figPace'); if (!s) return;
+  const W = s.clientWidth, H = s.clientHeight; if (!W || !H) return;
+  const narrow = W < 520, m = { l: 46, r: 10, t: 14, b: 26 };
+  const pts = [0, 1].map(p => { const a = []; for (let n = 1; n <= DAYS; n++) if (paceOf(p, n)) a.push([n, paceOf(p, n)]); return a; });
+  const all = pts[0].concat(pts[1]).map(x => x[1]);
+  if (!all.length) { s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Noch keine Zeiten eingetragen.</text>`; return; }
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = Math.max(15, (hi - lo) * .15); lo = Math.max(0, lo - pad); hi += pad;
+  const x = n => m.l + (W - m.l - m.r) * (n - .5) / DAYS, y = v => m.t + (H - m.t - m.b) * (v - lo) / (hi - lo);
+  let g = '';
+  const step = (hi - lo) > 240 ? 60 : 30;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${fmtDur(v)}</text>`;
+  for (let n = 1; n <= DAYS; n++) if (!narrow || n % 4 === 1 || n === 24) g += `<text x="${x(n)}" y="${H - 8}" text-anchor="middle">${n}</text>`;
+  order().forEach(p => {
+    const st = timeStats(p);
+    if (st.avg) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(st.avg)}" y2="${y(st.avg)}" style="stroke:${COLS[p]};stroke-dasharray:5 5;opacity:.7"/>`;
+    if (pts[p].length > 1) g += `<path d="${pts[p].map((q, i) => (i ? 'L' : 'M') + x(q[0]).toFixed(1) + ' ' + y(q[1]).toFixed(1)).join(' ')}" style="fill:none;stroke:${COLS[p]};stroke-width:2.5;stroke-linejoin:round"/>`;
+    pts[p].forEach(q => { g += `<circle cx="${x(q[0])}" cy="${y(q[1])}" r="5" style="fill:${COLS[p]};stroke:var(--panel);stroke-width:2"><title>${esc(plain(p))}, ${q[0]}. Dez: ${fmtPace(q[1])}</title></circle>`; });
+  });
+  s.innerHTML = g;
+}
+function drawCharts() { if (!$('figCum') || !$('figDay')) return; drawCum(); drawDay(); renderPaceCmp(); drawPace(); }
 const chartRO = new ResizeObserver(() => drawCharts());
-chartRO.observe($('figCum')); chartRO.observe($('figDay'));
+chartRO.observe($('figCum')); chartRO.observe($('figDay')); chartRO.observe($('figPace'));
 
 let certT;
 function renderAll() {
   if (!$('views')) return;
   renderViews(); renderTrack();
-  if (!(document.activeElement && document.activeElement.id === 'quickIn')) renderToday();
+  if (!(document.activeElement && /^quick(In|Min|Sec)$/.test(document.activeElement.id))) { renderToday(); updatePace('quick', 'quickIn'); }
   renderGrid(); renderQuests(); renderBadges(); renderStats(); drawCharts();
   clearTimeout(certT); certT = setTimeout(renderCerts, 400);
 }
@@ -707,17 +775,18 @@ function writeDoc(name, data) {
   return q.busy;
 }
 const myDoc = () => ({ days: runs[me], icon: icons[me] });
-function setEntry(n, v, isRest, fromEl, quests) {
+function setEntry(n, v, isRest, fromEl, quests, secs) {
   if (me < 0 || n < 1 || n > DAYS) return;
   v = Math.max(0, Math.round(v * 100) / 100);
   const wasRest = rest(me, n);
   const nowRest = v > 0 ? false : !!isRest;
   const oldQ = qOf(me, n), newQ = v > 0 ? (quests ? quests.filter(x => QIDS.has(x)) : oldQ) : [];
   const qChanged = oldQ.slice().sort().join() !== newQ.slice().sort().join();
-  if (v === val(me, n) && nowRest === wasRest && !qChanged) return;
+  const oldS = secOf(me, n), newS = v > 0 && paceOn() ? Math.max(0, Math.round(secs === undefined ? oldS : secs)) : 0;
+  if (v === val(me, n) && nowRest === wasRest && !qChanged && newS === oldS) return;
   const beforeQ = questDays(me);
   const next = { ...runs[me] };
-  if (v > 0) next[n] = newQ.length ? { v, q: newQ } : { v }; else if (nowRest) next[n] = { rest: true }; else delete next[n];
+  if (v > 0) { const e = { v }; if (newS > 0) e.s = newS; if (newQ.length) e.q = newQ; next[n] = e; } else if (nowRest) next[n] = { rest: true }; else delete next[n];
   runs[me] = next;
   writeDoc('p' + me, myDoc());
   const before = seen ? seen[me].size : 0;
@@ -726,11 +795,26 @@ function setEntry(n, v, isRest, fromEl, quests) {
   const freshQ = QUESTS.filter(q => !(q[0] in beforeQ) && q[0] in questDays(me));
   if (!gotNew && freshQ.length) { burst(fromEl, true); toast(`Sonder-Challenge geschafft: ${freshQ.map(q => q[1] + ' ' + q[2]).join(', ')}!`); return; }
   if (!gotNew) {
-    if (v > 0) { burst(fromEl); toast(RUN_TOASTS[(n + Math.round(v)) % RUN_TOASTS.length]); }
+    if (v > 0) { burst(fromEl); toast(newS > 0 ? `${fmt(v)} km in ${fmtDur(newS)} – Pace ${fmtPace(newS / v)}` : RUN_TOASTS[(n + Math.round(v)) % RUN_TOASTS.length]); }
     else if (nowRest && !wasRest) toast('Rasttag eingetragen – ' + restLine(n));
   }
 }
 const num = s => parseFloat(String(s).replace(',', '.')) || 0;
+
+const timeInputs = (pre, sec) => paceOn() ? `<div class="timerow"><span class="tl">Zeit <span class="muted" style="font-weight:600">(optional)</span></span>
+  <label class="tf"><input type="number" min="0" max="600" step="1" inputmode="numeric" id="${pre}Min" value="${sec ? Math.floor(sec / 60) : ''}" placeholder="0"><span>min</span></label>
+  <label class="tf"><input type="number" min="0" max="59" step="1" inputmode="numeric" id="${pre}Sec" value="${sec ? Math.round(sec % 60) : ''}" placeholder="00"><span>s</span></label>
+  <span class="paceout" id="${pre}Pace"></span></div>` : '';
+const readSecs = pre => { const m = $(pre + 'Min'), x = $(pre + 'Sec'); if (!m) return undefined; return Math.max(0, Math.floor(num(m.value))) * 60 + Math.min(59, Math.max(0, Math.floor(num(x.value)))); };
+function updatePace(pre, distId) {
+  const out = $(pre + 'Pace'); if (!out) return;
+  const v = num($(distId) ? $(distId).value : 0), sec = readSecs(pre);
+  out.textContent = v > 0 && sec > 0 ? `Pace ${fmtPace(sec / v)} · ${kmh(sec / v)}` : '';
+}
+document.addEventListener('input', ev => {
+  const id = ev.target.id || '';
+  if (/^(day|quick)(In|Min|Sec)$/.test(id)) { const pre = id.startsWith('day') ? 'day' : 'quick'; updatePace(pre, pre + 'In'); }
+});
 
 /* ---------- Dialoge ---------- */
 let openDay = 0, lastFocus = null, sheetRest = false, sheetQ = [], sheetKeep = null;   // openDay: >0 Tag, -1 Auswahl, -2 Feier, -3 Icon, -4 Kugel
@@ -760,12 +844,12 @@ function showBadge(id, p) {
 }
 function renderSheet() {
   const n = openDay, wd = WD[new Date(YEAR, 11, n).getDay()], o = other();
-  const oTxt = ran(o, n) ? fmt(val(o, n)) + ' ' + unitL() : rest(o, n) ? 'Rasttag' : 'noch nichts';
+  const oTxt = ran(o, n) ? fmt(val(o, n)) + ' ' + unitL() + (paceOf(o, n) ? ' · ' + fmtPace(paceOf(o, n)) : '') : rest(o, n) ? 'Rasttag' : 'noch nichts';
   $('sheet').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:start;gap:10px">
       <div><h2 id="mTitle" style="font-size:28px">Türchen ${n}</h2><p class="muted" style="margin:4px 0 0">${wd}, ${n}. Dezember</p></div>
       <button type="button" class="btn ghost" data-close aria-label="Schließen">✕</button></div>
     ${sheetRest ? `<div class="restcard">${MUG(true)}<div><b style="font-size:20px">Rasttag</b><p style="margin:2px 0 0">${restLine(n)}</p></div></div>`
-      : `<label style="color:${COLS[me]}">${ic(me)} Deine Strecke (${unitL()})<input type="number" min="0" step="0.1" inputmode="decimal" id="dayIn" value="${val(me, n) || ''}" placeholder="0"></label>`}
+      : `<label style="color:${COLS[me]}">${ic(me)} Deine Strecke (${unitL()})<input type="number" min="0" step="0.1" inputmode="decimal" id="dayIn" value="${val(me, n) || ''}" placeholder="0"></label>${timeInputs('day', secOf(me, n))}`}
     ${sheetRest ? '' : `<div><p class="muted" style="margin:0 0 6px;font-size:14px;font-weight:700">Sonder-Challenges bei diesem Lauf</p><div class="qchips">${QUESTS.map(q => `<button type="button" class="qchip" data-q="${q[0]}" aria-pressed="${sheetQ.includes(q[0])}" title="${esc(q[3])}"><span class="ic">${q[1]}</span>${esc(q[2])}</button>`).join('')}</div></div>`}
     <div><button type="button" class="btn rest ${sheetRest ? 'on' : ''}" id="restToggle" aria-pressed="${sheetRest}">${MUG()} ${sheetRest ? 'Rasttag – zurück zum Laufen' : 'Als Rasttag markieren'}</button></div>
     <div class="other"><span>${ic(o)} ${nm(o)}</span><span style="color:${COLS[o]}">${oTxt}</span></div>
@@ -773,13 +857,13 @@ function renderSheet() {
 }
 function openSheet(n) {
   if (me < 0) return showPicker();
-  openModal(n); sheetRest = rest(me, n); sheetQ = qOf(me, n); sheetKeep = null; renderSheet();
+  openModal(n); sheetRest = rest(me, n); sheetQ = qOf(me, n); sheetKeep = null; renderSheet(); updatePace('day', 'dayIn');
   const i = $('dayIn'); if (i) i.focus();
 }
 function closeSheet(fromEl) {
   const day = openDay;
   openDay = 0; $('modal').classList.remove('open');
-  if (day > 0) { const i = $('dayIn'); let v = sheetRest ? 0 : (i ? num(i.value) : val(me, day)); if (!sheetRest && !v && sheetQ.length) { v = 0; toast('Challenges zählen nur mit eingetragener Strecke.'); } setEntry(day, v, sheetRest, fromEl, sheetQ); }
+  if (day > 0) { const i = $('dayIn'); let v = sheetRest ? 0 : (i ? num(i.value) : val(me, day)); if (!sheetRest && !v && sheetQ.length) { v = 0; toast('Challenges zählen nur mit eingetragener Strecke.'); } setEntry(day, v, sheetRest, fromEl, sheetQ, sheetRest ? 0 : (i ? readSecs('day') : undefined)); }
   renderAll();
   if (openDay === 0 && lastFocus && document.contains(lastFocus)) lastFocus.focus();
 }
@@ -796,17 +880,17 @@ document.addEventListener('click', ev => {
     return closeSheet();
   }
   if (t.dataset.ms) return showBadge(t.dataset.ms, +t.dataset.p);
-  if (t.id === 'restToggle') { if ($('dayIn')) sheetKeep = $('dayIn').value; sheetRest = !sheetRest; renderSheet(); if ($('dayIn') && sheetKeep !== null) $('dayIn').value = sheetKeep; $('restToggle').focus(); return; }
+  if (t.id === 'restToggle') { if ($('dayIn')) sheetKeep = { v: $('dayIn').value, m: $('dayMin') ? $('dayMin').value : '', s: $('daySec') ? $('daySec').value : '' }; sheetRest = !sheetRest; renderSheet(); if ($('dayIn') && sheetKeep) { $('dayIn').value = sheetKeep.v; if ($('dayMin')) { $('dayMin').value = sheetKeep.m; $('daySec').value = sheetKeep.s; } updatePace('day', 'dayIn'); } $('restToggle').focus(); return; }
   if (t.dataset.q) { const q = t.dataset.q; sheetQ = sheetQ.includes(q) ? sheetQ.filter(x => x !== q) : [...sheetQ, q]; t.setAttribute('aria-pressed', sheetQ.includes(q)); return; }
-  if (t.id === 'quickBtn') { setEntry(todayNo(), num($('quickIn').value), false, t); t.blur(); renderAll(); return; }
+  if (t.id === 'quickBtn') { setEntry(todayNo(), num($('quickIn').value), false, t, undefined, readSecs('quick')); t.blur(); renderAll(); return; }
   if (t.dataset.rest) { const n = +t.dataset.rest; setEntry(n, 0, !rest(me, n), t); renderAll(); return; }
   if (t.dataset.close !== undefined) return closeSheet(t.id === 'doneBtn' ? t : null);
   if (t.dataset.open) openSheet(+t.dataset.open);
 });
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && openDay !== 0 && openDay !== -1) closeSheet();
-  if (ev.key === 'Enter' && ev.target.id === 'dayIn') closeSheet(ev.target);
-  if (ev.key === 'Enter' && ev.target.id === 'quickIn') { setEntry(todayNo(), num(ev.target.value), false, ev.target); ev.target.blur(); renderAll(); }
+  if (ev.key === 'Enter' && /^day(In|Min|Sec)$/.test(ev.target.id)) closeSheet(ev.target);
+  if (ev.key === 'Enter' && /^quick(In|Min|Sec)$/.test(ev.target.id)) { setEntry(todayNo(), num($('quickIn').value), false, ev.target, undefined, readSecs('quick')); ev.target.blur(); renderAll(); }
 });
 window.addEventListener('hashchange', () => { animateCharts = true; readHash(); animateCharts = false; });
 
@@ -840,6 +924,7 @@ function awards(p) {
   else if (s >= g * .75) out.push(['Schlitten-Turbo', 'Mehr als drei Viertel des Ziels geschafft.']);
   else if (s >= g * .5) out.push(['Rentier-Ausdauer', 'Mehr als die Hälfte des Ziels geschafft.']);
   else out.push(['Plätzchen-Läuferin', 'Jeder Kilometer zählt – und Plätzchen auch.']);
+  { const a = timeStats(p).avg, b = timeStats(o).avg; if (a && b && a < b) out.push(['Blitz-Rentier', `Schnellere Ø-Pace: ${fmtDur(a)} min/km.`]); }
   if (s > sumP(o)) out.push(['Kilometerkönigin', `Die meisten ${unitL() === 'km' ? 'Kilometer' : 'Minuten'} im Duell.`]);
   if (maxStreak(p) >= 3 && maxStreak(p) >= maxStreak(o)) out.push(['Serien-Elfe', `${maxStreak(p)} Tage am Stück gelaufen.`]);
   if (bestRun(p) > 0 && bestRun(p) >= bestRun(o)) out.push(['Langstrecken-Rentier', `Längster Lauf: ${fmt(bestRun(p))} ${unitL()}.`]);
@@ -913,11 +998,12 @@ async function drawCert(p) {
   ctx.fillText(s >= g ? `Ziel von ${fmt(g)} ${unitL()} erreicht!` : `${pct} % vom Ziel (${fmt(g)} ${unitL()})`, W / 2, by + 66);
   // Kacheln
   const tiles = [['Lauftage', String(daysRun(p))], ['Rasttage', String(restDays(p))], ['Längster Lauf', `${fmt(bestRun(p))} ${unitL()}`], ['Beste Serie', `${maxStreak(p)} ${maxStreak(p) === 1 ? 'Tag' : 'Tage'}`]];
-  const tw = 230, gap = 22, tx0 = (W - (tw * 4 + gap * 3)) / 2;
+  if (paceOn()) tiles.push(['Ø Pace /km', timeStats(p).avg ? fmtDur(timeStats(p).avg) : '–']);
+  const tw = tiles.length > 4 ? 190 : 230, gap = tiles.length > 4 ? 14 : 22, tx0 = (W - (tw * tiles.length + gap * (tiles.length - 1))) / 2;
   tiles.forEach(([l, v], i) => {
     const x = tx0 + i * (tw + gap), y = 1080;
     ctx.fillStyle = '#f2f6f3'; rr(ctx, x, y, tw, 120, 18); ctx.fill();
-    ctx.fillStyle = '#0f3b2e'; ctx.font = '700 44px Fredoka, sans-serif'; ctx.fillText(v, x + tw / 2, y + 62);
+    ctx.fillStyle = '#0f3b2e'; ctx.font = `700 ${tiles.length > 4 ? 38 : 44}px Fredoka, sans-serif`; ctx.fillText(v, x + tw / 2, y + 62);
     ctx.fillStyle = '#5b6f66'; ctx.font = '600 22px "Nunito Sans", sans-serif'; ctx.fillText(l, x + tw / 2, y + 96);
   });
   // Ehrentitel
@@ -1005,7 +1091,7 @@ window.__laufExport = () => JSON.parse(JSON.stringify({
   milestones: [0, 1].map(p => MS.filter(m => m.ok(p)).map(m => m.t)),
   quests: [0, 1].map(p => { const d = questDays(p); return QUESTS.filter(q => q[0] in d).map(q => ({ t: q[3], day: d[q[0]] })); }),
   awards: [0, 1].map(p => awards(p)),
-  stats: [0, 1].map(p => ({ total: sumP(p), daysRun: daysRun(p), restDays: restDays(p), bestRun: bestRun(p), maxStreak: maxStreak(p) }))
+  stats: [0, 1].map(p => { const t = timeStats(p); return { total: sumP(p), daysRun: daysRun(p), restDays: restDays(p), bestRun: bestRun(p), maxStreak: maxStreak(p), time: t.time, timedRuns: t.runs, avgPace: t.avg, bestPace: t.best }; })
 }));
 
 window.__laufCerts = async () => [await drawCert(0), await drawCert(1)];
